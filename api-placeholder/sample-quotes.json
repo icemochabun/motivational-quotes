@@ -1,0 +1,26 @@
+{
+  "exported": "2026-03-10T00:00:00Z",
+  "counts": { "en": 3, "zh": 3, "ms": 3, "ta": 3 },
+  "quotes": {
+    "en": [
+      { "text": "Getting old is like climbing a mountain; you get a little out of breath, but the view is much better!", "author": "Ingrid Bergman" },
+      { "text": "Wrinkles should merely indicate where smiles have been.", "author": "Mark Twain" },
+      { "text": "Anyone who stops learning is old, whether at twenty or eighty.", "author": "Henry Ford" }
+    ],
+    "zh": [
+      { "text": "吾日三省吾身：为人谋而不忠乎？与朋友交而不信乎？传不习乎？", "translation": "I daily examine myself on three points: whether, in transacting business for others, I may have been not faithful; whether, in intercourse with friends, I may have been not sincere; whether I may have not mastered and practiced the instructions of my teacher.", "author": "孔子《论语》", "authorEn": "Confucius, Analects" },
+      { "text": "知之为知之，不知为不知，是知也。", "translation": "To know what you know and what you do not know — that is true knowledge.", "author": "孔子《论语》", "authorEn": "Confucius, Analects" },
+      { "text": "老骥伏枥，志在千里；烈士暮年，壮心不已。", "translation": "An old steed in the stable still aspires to gallop a thousand li; a hero in his twilight years retains his heroic ambition.", "author": "曹操《龟虽寿》", "authorEn": "Cao Cao, Though the Tortoise Lives Long" }
+    ],
+    "ms": [
+      { "text": "Biar lambat, asal selamat.", "translation": "Better slow but safe.", "author": "Peribahasa Melayu", "authorEn": "Malay Proverb" },
+      { "text": "Alang-alang menyeluk pekasam, biar sampai ke pangkal lengan.", "translation": "If you are going to do something, do it thoroughly.", "author": "Peribahasa Melayu", "authorEn": "Malay Proverb" },
+      { "text": "Seperti aur dengan tebing.", "translation": "Like bamboo and the riverbank — supporting each other.", "author": "Peribahasa Melayu", "authorEn": "Malay Proverb" }
+    ],
+    "ta": [
+      { "text": "அன்பிலார் எல்லாம் தமக்குரியர்; அன்புடையார் என்பும் உரியர் பிறர்க்கு.", "translation": "Those without love claim everything for themselves; those with love offer even their bones to others.", "author": "திருக்குறள் 72 — திருவள்ளுவர்", "authorEn": "Thirukkural 72, Thiruvalluvar" },
+      { "text": "வெள்ளத் தனைய மலர்நீட்டம் மாந்தர்தம் உள்ளத் தனையது உயர்வு.", "translation": "The height of a water lily depends on the depth of the water; the greatness of a person depends on the height of their aspirations.", "author": "திருக்குறள் 595 — திருவள்ளுவர்", "authorEn": "Thirukkural 595, Thiruvalluvar" },
+      { "text": "யாதும் ஊரே யாவரும் கேளிர்.", "translation": "Every land is my homeland; every person is my kin.", "author": "புறநானூறு 192 — கணியன் பூங்குன்றனார்", "authorEn": "Purananuru 192, Kaniyan Pungundranar" }
+    ]
+  }
+}

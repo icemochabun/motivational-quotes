@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quote Review — Admin</title>
+    <!-- Supabase JS client (UMD build — works directly in browser, no build step) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <style>
+        :root {
+            --color-bg: #FAF7F2;
+            --color-card-bg: #FFFFFF;
+            --color-text: #2C2016;
+            --color-author: #7A5C3A;
+            --color-gold: #D4A96A;
+            --color-green: #5C7A6E;
+            --color-green-hover: #4A6659;
+            --color-red: #8B1A1A;
+            --color-red-hover: #6e1515;
+            --color-border: #E8DDD0;
+            --color-footer: #9E8870;
+            --color-liked-border: #5C7A6E;
+            --color-disliked-border: #8B1A1A;
+            --color-unrated-border: #D8CFC4;
+            --color-tab-active: #2C2016;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            font-size: 16px;
+            background: var(--color-bg);
+            color: var(--color-text);
+            min-height: 100vh;
+        }
+
+        /* ── Header ── */
+        .header {
+            background: #fff;
+            border-bottom: 1px solid var(--color-border);
+            padding: 1rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header-title {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--color-text);
+            letter-spacing: 0.02em;
+        }
+
+        .header-title span {
+            font-size: 0.85rem;
+            font-weight: 400;
+            color: var(--color-footer);
+            margin-left: 0.5rem;
+        }
+
+        .btn-export {
+            padding: 0.6rem 1.4rem;
+            border-radius: 50px;
+            border: none;
+            background: var(--color-green);
+            color: #fff;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-export:hover { background: var(--color-green-hover); }
+
+        /* ── Stats bar ── */
+        .stats-bar {
+            display: flex;
+            gap: 1.5rem;
+            padding: 0.9rem 1.5rem;
+            background: #fff;
+            border-bottom: 1px solid var(--color-border);
+            flex-wrap: wrap;
+        }
+
+        .stat {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .stat-liked   { color: var(--color-green); }
+        .stat-disliked { color: var(--color-red); }
+        .stat-unrated  { color: var(--color-footer); }
+
+        /* ── Filters ── */
+        .filters {
+            padding: 0.85rem 1.5rem;
+            background: var(--color-bg);
+            border-bottom: 1px solid var(--color-border);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem 1.5rem;
+        }
+
+        .filter-group {
+            display: flex;
+            gap: 0.4rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .filter-label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--color-footer);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            margin-right: 0.2rem;
+        }
+
+        .filter-btn {
+            padding: 0.35rem 0.85rem;
+            border-radius: 50px;
+            border: 1.5px solid var(--color-border);
+            background: #fff;
+            color: var(--color-footer);
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: border-color 0.15s, background 0.15s, color 0.15s;
+        }
+
+        .filter-btn:hover { border-color: var(--color-gold); color: var(--color-text); }
+
+        .filter-btn.active {
+            background: var(--color-tab-active);
+            border-color: var(--color-tab-active);
+            color: #fff;
+        }
+
+        /* ── No results ── */
+        .no-results {
+            text-align: center;
+            padding: 3rem 1rem;
+            color: var(--color-footer);
+            font-size: 1rem;
+        }
+
+        /* ── Quote list ── */
+        .quote-list {
+            padding: 1rem 1.5rem 3rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+            max-width: 860px;
+            margin: 0 auto;
+        }
+
+        /* ── Quote row ── */
+        .quote-row {
+            background: var(--color-card-bg);
+            border-radius: 10px;
+            border: 1px solid var(--color-border);
+            border-left: 5px solid var(--color-unrated-border);
+            padding: 1rem 1.1rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            transition: border-left-color 0.2s;
+        }
+
+        .quote-row.liked    { border-left-color: var(--color-liked-border); }
+        .quote-row.disliked { border-left-color: var(--color-disliked-border); }
+
+        .quote-body {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .quote-meta {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .quote-num {
+            font-size: 0.78rem;
+            color: var(--color-footer);
+            font-weight: 600;
+            min-width: 3.5rem;
+        }
+
+        .lang-badge {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .lang-badge-en { background: #e8f0ee; color: #3a6b5f; }
+        .lang-badge-zh { background: #f5ede0; color: #8B5E2A; }
+        .lang-badge-ms { background: #edf2e8; color: #4a6b27; }
+        .lang-badge-ta { background: #f0eaf5; color: #6b3a8c; }
+
+        .quote-text-preview {
+            font-size: 0.97rem;
+            color: var(--color-text);
+            line-height: 1.55;
+            margin-bottom: 0.2rem;
+            word-break: break-word;
+        }
+
+        .quote-translation-preview {
+            font-size: 0.85rem;
+            font-style: italic;
+            color: var(--color-footer);
+            line-height: 1.5;
+            margin-bottom: 0.2rem;
+        }
+
+        .quote-author-preview {
+            font-size: 0.82rem;
+            color: var(--color-author);
+            font-style: italic;
+        }
+
+        /* ── Rating buttons ── */
+        .rating-btns {
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+            flex-shrink: 0;
+        }
+
+        .btn-rate {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            border: 2px solid var(--color-border);
+            background: #fff;
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: border-color 0.15s, background 0.15s, transform 0.1s;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .btn-rate:hover { transform: scale(1.12); }
+
+        .btn-rate.liked-active {
+            border-color: var(--color-green);
+            background: var(--color-green);
+        }
+
+        .btn-rate.disliked-active {
+            border-color: var(--color-red);
+            background: var(--color-red);
+        }
+
+        /* ── Storage warning ── */
+        .storage-warning {
+            display: none;
+            padding: 0.6rem 1.5rem;
+            background: #fff3cd;
+            color: #856404;
+            font-size: 0.88rem;
+            border-bottom: 1px solid #ffc107;
+        }
+
+        .storage-warning.visible { display: block; }
+
+        /* ── Header actions ── */
+        .header-actions {
+            display: flex;
+            gap: 0.6rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .btn-suggest {
+            padding: 0.6rem 1.2rem;
+            border-radius: 50px;
+            border: 2px solid var(--color-gold);
+            background: transparent;
+            color: var(--color-text);
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+        .btn-suggest:hover { background: var(--color-gold); color: #fff; }
+
+        /* ── Stats proposed ── */
+        .stat-proposed { color: #7A5C3A; }
+
+        /* ── Rating buttons — wide enough for count ── */
+        .btn-rate {
+            min-width: 62px;
+            height: 36px;
+            border-radius: 50px;
+            border: 2px solid var(--color-border);
+            background: #fff;
+            font-size: 0.88rem;
+            font-weight: 600;
+            padding: 0 0.7rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.25rem;
+            transition: border-color 0.15s, background 0.15s, transform 0.1s;
+            -webkit-tap-highlight-color: transparent;
+            white-space: nowrap;
+        }
+        .btn-rate:hover { transform: scale(1.06); }
+
+        /* ── Proposed rows ── */
+        .proposed-row { border-left-color: var(--color-gold); }
+
+        .proposed-badge {
+            background: #fef3dc;
+            color: #8B5E2A;
+        }
+
+        .proposed-date {
+            font-size: 0.72rem;
+            color: var(--color-footer);
+            margin-left: 0.25rem;
+        }
+
+        /* ── Loading overlay ── */
+        @keyframes spin { to { transform: rotate(360deg); } }
+        #loading-overlay .spinner {
+            width: 36px; height: 36px;
+            border: 4px solid var(--color-border);
+            border-top-color: var(--color-green);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        /* ── Modal ── */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(44, 32, 22, 0.45);
+            z-index: 300;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        .modal-overlay.open { display: flex; }
+
+        .modal {
+            background: #fff;
+            border-radius: 14px;
+            width: 100%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 8px 40px rgba(44,32,22,0.18);
+        }
+
+        .modal-header {
+            padding: 1.2rem 1.4rem 0.8rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--color-border);
+        }
+
+        .modal-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--color-text);
+        }
+
+        .modal-close {
+            width: 32px; height: 32px;
+            border-radius: 50%;
+            border: none;
+            background: var(--color-bg);
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            color: var(--color-footer);
+            transition: background 0.15s;
+        }
+        .modal-close:hover { background: var(--color-border); }
+
+        .modal-form {
+            padding: 1.2rem 1.4rem 1.4rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.9rem;
+        }
+
+        .form-row { display: flex; flex-direction: column; gap: 0.3rem; }
+
+        .form-label {
+            font-size: 0.83rem;
+            font-weight: 600;
+            color: var(--color-footer);
+            letter-spacing: 0.03em;
+        }
+
+        .form-required { color: var(--color-red); }
+
+        .form-input {
+            padding: 0.55rem 0.8rem;
+            border: 1.5px solid var(--color-border);
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-family: inherit;
+            color: var(--color-text);
+            background: var(--color-bg);
+            resize: vertical;
+            transition: border-color 0.15s;
+        }
+        .form-input:focus { outline: none; border-color: var(--color-gold); }
+
+        .btn-submit-suggest {
+            padding: 0.7rem 1.4rem;
+            border-radius: 50px;
+            border: none;
+            background: var(--color-green);
+            color: #fff;
+            font-size: 0.97rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            align-self: flex-end;
+        }
+        .btn-submit-suggest:hover:not(:disabled) { background: var(--color-green-hover); }
+        .btn-submit-suggest:disabled { opacity: 0.65; cursor: default; }
+
+        /* ── Responsive ── */
+        @media (max-width: 520px) {
+            .header { padding: 0.8rem 1rem; }
+            .stats-bar, .filters { padding: 0.75rem 1rem; }
+            .quote-list { padding: 0.75rem 1rem 3rem; }
+            .rating-btns { flex-direction: row; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Loading overlay -->
+    <div id="loading-overlay" style="display:none; position:fixed; inset:0; background:rgba(250,247,242,0.92); z-index:200; align-items:center; justify-content:center; flex-direction:column; gap:0.9rem;">
+        <div class="spinner"></div>
+        <div style="font-size:0.92rem; color:#9E8870; font-weight:600;">Loading quote data…</div>
+    </div>
+
+    <div class="storage-warning" id="storage-warning">
+        ⚠️ Your vote history cannot be saved in this browsing mode. Please switch to a normal (non-private) browser window.
+    </div>
+
+    <div class="header">
+        <div class="header-title">
+            Quote Review
+            <span id="header-sub">Loading…</span>
+        </div>
+        <div class="header-actions">
+            <button class="btn-suggest" id="btn-suggest">+ Suggest Quote</button>
+            <button class="btn-export" id="btn-export">⬇ Export (JSON)</button>
+        </div>
+    </div>
+
+    <div class="stats-bar">
+        <div class="stat stat-liked">👍 <span id="count-liked">0</span> total</div>
+        <div class="stat stat-disliked">👎 <span id="count-disliked">0</span> total</div>
+        <div class="stat stat-proposed">💡 <span id="count-proposed">0</span> proposed</div>
+    </div>
+
+    <div class="filters">
+        <div class="filter-group" data-group="lang">
+            <span class="filter-label">Language</span>
+            <button class="filter-btn active" data-lang="all">All</button>
+            <button class="filter-btn" data-lang="en">🇺🇸 EN</button>
+            <button class="filter-btn" data-lang="zh">🇨🇳 ZH</button>
+            <button class="filter-btn" data-lang="ms">🇲🇾 MS</button>
+            <button class="filter-btn" data-lang="ta">🇸🇬 TA</button>
+        </div>
+        <div class="filter-group">
+            <span class="filter-label">Show</span>
+            <button class="filter-btn active" data-rating="all">All</button>
+            <button class="filter-btn" data-rating="liked">👍 My Likes</button>
+            <button class="filter-btn" data-rating="disliked">👎 My Dislikes</button>
+            <button class="filter-btn" data-rating="unrated">— Not Rated by Me</button>
+            <button class="filter-btn" data-rating="proposed">💡 Proposed</button>
+        </div>
+    </div>
+
+    <div class="quote-list" id="quote-list"></div>
+
+    <!-- Suggest Quote Modal -->
+    <div class="modal-overlay" id="suggest-modal" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" id="modal-heading">Suggest a Quote</h2>
+                <button class="modal-close" id="modal-close" aria-label="Close">&times;</button>
+            </div>
+            <form class="modal-form" id="suggest-form" novalidate>
+                <div class="form-row">
+                    <label class="form-label" for="suggest-lang">Language</label>
+                    <select class="form-input" id="suggest-lang" name="lang">
+                        <option value="en">🇺🇸 English (EN)</option>
+                        <option value="zh">🇨🇳 Chinese (ZH)</option>
+                        <option value="ms">🇲🇾 Malay (MS)</option>
+                        <option value="ta">🇸🇬 Tamil (TA)</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label class="form-label" for="suggest-text">Quote text <span class="form-required">*</span></label>
+                    <textarea class="form-input" id="suggest-text" name="text" rows="3" placeholder="Enter the quote…" required></textarea>
+                </div>
+                <div class="form-row" id="suggest-trans-row" style="display:none;">
+                    <label class="form-label" for="suggest-trans">English translation</label>
+                    <textarea class="form-input" id="suggest-trans" name="translation" rows="2" placeholder="Translation (optional)…"></textarea>
+                </div>
+                <div class="form-row">
+                    <label class="form-label" for="suggest-author">Author / Source</label>
+                    <input class="form-input" id="suggest-author" name="author" type="text" placeholder="e.g. Thiruvalluvar">
+                </div>
+                <div class="form-row" id="suggest-author-en-row" style="display:none;">
+                    <label class="form-label" for="suggest-author-en">Author (English)</label>
+                    <input class="form-input" id="suggest-author-en" name="author_en" type="text" placeholder="Author name in English">
+                </div>
+                <button class="btn-submit-suggest" id="submit-suggest" type="submit">Submit Quote</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+    'use strict';
+
+    /* ────────────────────────────────────────────
+       QUOTE DATA  (copied verbatim from index.html)
+    ──────────────────────────────────────────── */
+    const QUOTES_EN = [
+        { text: "Getting old is like climbing a mountain; you get a little out of breath, but the view is much better!", author: "Ingrid Bergman" },
+        { text: "Aging is not lost youth but a new stage of opportunity and strength.", author: "Betty Friedan" },
+        { text: "Wrinkles should merely indicate where smiles have been.", author: "Mark Twain" },
+        { text: "Age is an issue of mind over matter. If you don't mind, it doesn't matter.", author: "Mark Twain" },
+        { text: "The great thing about getting older is that you don't lose all the other ages you've been.", author: "Madeleine L'Engle" },
+        { text: "You don't stop laughing when you grow old, you grow old when you stop laughing.", author: "George Bernard Shaw" },
+        { text: "We don't stop playing because we grow old; we grow old because we stop playing.", author: "George Bernard Shaw" },
+        { text: "Old age is not a disease — it is strength and survivorship, triumph over all kinds of vicissitudes and disappointments.", author: "Maggie Kuhn" },
+        { text: "Growing old is not a disease; it is a triumph.", author: "Maggie Kuhn" },
+        { text: "It is not true that people stop pursuing dreams because they grow old; they grow old because they stop pursuing dreams.", author: "Gabriel García Márquez" },
+        { text: "Age has no reality except in the physical world. Our inner lives are eternal, our spirits as youthful as when we were in full bloom.", author: "Gabriel García Márquez" },
+        { text: "People who think they stop falling in love when they grow old are mistaken — they grow old when they stop falling in love.", author: "Gabriel García Márquez" },
+        { text: "The afternoon knows what the morning never suspected.", author: "Robert Frost" },
+        { text: "As we grow old, the beauty steals inward.", author: "Ralph Waldo Emerson" },
+        { text: "In youth, we learn; in age, we understand.", author: "Marie von Ebner-Eschenbach" },
+        { text: "The longer I live, the more beautiful life becomes.", author: "Frank Lloyd Wright" },
+        { text: "There's something I'm finding out as I'm aging — that I am in love with the world.", author: "Maurice Sendak" },
+        { text: "It is a blessing to get old. It is a blessing to find the time to do the things, to read the books, to listen to the music.", author: "Maurice Sendak" },
+        { text: "It's not how old you are, it's how you are old.", author: "Jules Renard" },
+        { text: "Life's tragedy is that we get old too soon and wise too late.", author: "Benjamin Franklin" },
+        { text: "Beautiful young people are accidents of nature, but beautiful old people are works of art.", author: "Eleanor Roosevelt" },
+        { text: "Anyone who keeps the ability to see beauty never grows old.", author: "Franz Kafka" },
+        { text: "There is a fountain of youth: it is your mind, your talents, the creativity you bring to your life and the lives of people you love.", author: "Sophia Loren" },
+        { text: "And the beauty of a woman, with passing years, only grows.", author: "Audrey Hepburn" },
+        { text: "Beauty begins the moment you decide to be yourself.", author: "Coco Chanel" },
+        { text: "Elegance is when the inside is as beautiful as the outside.", author: "Coco Chanel" },
+        { text: "A woman has the age she deserves — you can be wonderful at any chapter of your life.", author: "Coco Chanel" },
+        { text: "The passionate heart never ages.", author: "John O'Donohue" },
+        { text: "Your face is marked with lines of life, put there by love and laughter, suffering and tears. It tells a story.", author: "Lynsay Sands" },
+        { text: "Anyone who stops learning is old, whether at twenty or eighty. Anyone who keeps learning stays young.", author: "Henry Ford" },
+        { text: "The years teach much which the days never knew.", author: "Ralph Waldo Emerson" },
+        { text: "The best tunes are played on the oldest fiddles.", author: "Ralph Waldo Emerson" },
+        { text: "In the middle of every difficulty lies opportunity.", author: "Albert Einstein" },
+        { text: "Life can only be understood backwards, but it must be lived forwards.", author: "Søren Kierkegaard" },
+        { text: "I've been absolutely terrified every moment of my life — and I've never let it keep me from doing a single thing I wanted to do.", author: "Georgia O'Keeffe" },
+        { text: "Interest is the most important thing in life; happiness is temporary, but interest is continuous.", author: "Georgia O'Keeffe" },
+        { text: "Tell me and I forget. Teach me and I remember. Involve me and I learn.", author: "Benjamin Franklin" },
+        { text: "Without continual growth and progress, such words as improvement, achievement, and success have no meaning.", author: "Benjamin Franklin" },
+        { text: "Wisdom in old age is seeing connections between things, holding opposite truths in the mind, and seeing life from many angles.", author: "David Brooks" },
+        { text: "Old people have wisdom; young people have energy. The greatest gift is when both dwell in the same heart.", author: "Mehmet Murat Ildan" },
+        { text: "You are never too old to set another goal or to dream a new dream.", author: "C.S. Lewis" },
+        { text: "With the new day comes new strength and new thoughts.", author: "Eleanor Roosevelt" },
+        { text: "The future belongs to those who believe in the beauty of their dreams.", author: "Eleanor Roosevelt" },
+        { text: "The purpose of life is to live it, to taste experience to the utmost.", author: "Eleanor Roosevelt" },
+        { text: "My great hope is to laugh as much as I cry, to get my work done, and to love somebody and have the courage to accept the love in return.", author: "Maya Angelou" },
+        { text: "Mostly what I have learned about aging is this: do it. By all means, do it.", author: "Maya Angelou" },
+        { text: "Age is no barrier. It's a limitation you put on your mind.", author: "Jackie Joyner-Kersee" },
+        { text: "A society grows great when old men plant trees whose shade they know they shall never sit in.", author: "Greek Proverb" },
+        { text: "Even the darkest night will end, and the sun will rise.", author: "Victor Hugo" },
+        { text: "What lies behind us and what lies before us are tiny matters compared to what lies within us.", author: "Ralph Waldo Emerson" },
+        { text: "Keep your face always toward the sunshine, and shadows will fall behind you.", author: "Walt Whitman" },
+        { text: "In the depth of winter I finally learned that within me there lay an invincible summer.", author: "Albert Camus" },
+        { text: "Fall seven times, stand up eight.", author: "Japanese Proverb" },
+        { text: "The human spirit is stronger than anything that can happen to it.", author: "C.C. Scott" },
+        { text: "Hope is the thing with feathers that perches in the soul, and sings the tune without the words, and never stops at all.", author: "Emily Dickinson" },
+        { text: "Cherish all your happy moments; they make a fine cushion for old age.", author: "Booth Tarkington" },
+        { text: "To plant a garden is to believe in tomorrow.", author: "Audrey Hepburn" },
+        { text: "Happiness is not something readymade. It comes from your own actions.", author: "Dalai Lama" },
+        { text: "Gratitude turns what we have into enough, and more.", author: "Melody Beattie" },
+        { text: "Count your age by friends, not years. Count your life by smiles, not tears.", author: "John Lennon" },
+        { text: "The purpose of our lives is to be happy.", author: "Dalai Lama" },
+        { text: "It is not joy that makes us grateful; it is gratitude that makes us joyful.", author: "David Steindl-Rast" },
+        { text: "Normal day, let me be aware of the treasure you are.", author: "Mary Jean Irion" },
+        { text: "Enjoy the little things, for one day you may look back and realize they were the big things.", author: "Robert Brault" },
+        { text: "The secret of happiness is not in doing what one likes, but in liking what one does.", author: "James M. Barrie" },
+        { text: "There are only two ways to live your life. One is as though nothing is a miracle. The other is as though everything is a miracle.", author: "Albert Einstein" },
+        { text: "Grow old along with me! The best is yet to be.", author: "Robert Browning" },
+        { text: "The most important thing in the world is family and love.", author: "John Wooden" },
+        { text: "To us, family means putting your arms around each other and being there.", author: "Barbara Bush" },
+        { text: "To care for those who once cared for us is one of the highest honors.", author: "Tia Walker" },
+        { text: "Love recognizes no barriers. It jumps hurdles, leaps fences, and arrives at its destination full of hope.", author: "Maya Angelou" },
+        { text: "I sustain myself with the love of family.", author: "Maya Angelou" },
+        { text: "As you grow older, you will discover that you have two hands — one for helping yourself, the other for helping others.", author: "Sam Levenson" },
+        { text: "The best and most beautiful things in the world cannot be seen or even touched — they must be felt with the heart.", author: "Helen Keller" },
+        { text: "Where there is love there is life.", author: "Mahatma Gandhi" },
+        { text: "A loving heart is the beginning of all knowledge.", author: "Thomas Carlyle" },
+        { text: "The closest thing to being cared for is to care for someone else.", author: "Carson McCullers" },
+        { text: "At the end of the day, it's not about what you have or even what you've accomplished — it's about who you've lifted up.", author: "Denzel Washington" },
+        { text: "The purpose of life is not to be happy alone — it is to be useful, to be honorable, to be compassionate, to have it make some difference that you have lived.", author: "Ralph Waldo Emerson" },
+        { text: "Retire from work, but not from life.", author: "M.K. Soni" },
+        { text: "In the end, it's not the years in your life that count. It's the life in your years.", author: "Abraham Lincoln" },
+        { text: "What we have done for ourselves alone dies with us; what we have done for others and the world remains and is immortal.", author: "Albert Pike" },
+        { text: "The meaning of life is to find your gift. The purpose of life is to give it away.", author: "Pablo Picasso" },
+        { text: "Do not go where the path may lead; go instead where there is no path and leave a trail.", author: "Ralph Waldo Emerson" },
+        { text: "Life is not measured by the number of breaths we take, but by the moments that take our breath away.", author: "Maya Angelou" },
+        { text: "It is never too late to be what you might have been.", author: "George Eliot" },
+        { text: "The secret of a good old age is simply an honorable pact with solitude.", author: "Gabriel García Márquez" },
+        { text: "You have power over your mind, not outside events. Realize this, and you will find strength.", author: "Marcus Aurelius" },
+        { text: "Waste no more time arguing about what a good person should be. Be one.", author: "Marcus Aurelius" },
+        { text: "Very little is needed to make a happy life; it is all within yourself, in your way of thinking.", author: "Marcus Aurelius" },
+        { text: "Wherever you are — be all there.", author: "Jim Elliot" },
+        { text: "Do what you can, with what you have, where you are.", author: "Theodore Roosevelt" },
+        { text: "Character is like a tree and reputation like a shadow. The shadow is what we think of it; the tree is the real thing.", author: "Abraham Lincoln" },
+        { text: "Speak only if it improves upon the silence.", author: "Mahatma Gandhi" },
+        { text: "An unexamined life is not worth living.", author: "Socrates" },
+        { text: "We are what we repeatedly do. Excellence, then, is not an act but a habit.", author: "Aristotle" },
+        { text: "Knowing yourself is the beginning of all wisdom.", author: "Aristotle" },
+        { text: "The only true wisdom is in knowing you know nothing.", author: "Socrates" },
+        { text: "Look deep into nature, and then you will understand everything better.", author: "Albert Einstein" },
+        { text: "In every walk with nature, one receives far more than he seeks.", author: "John Muir" },
+        { text: "The earth has music for those who listen.", author: "George Santayana" },
+        { text: "Adopt the pace of nature; her secret is patience.", author: "Ralph Waldo Emerson" },
+        { text: "Not all those who wander are lost.", author: "J.R.R. Tolkien" },
+        { text: "The world is full of magic things, patiently waiting for our senses to grow sharper.", author: "W.B. Yeats" },
+        { text: "To see a world in a grain of sand, and a heaven in a wild flower — hold infinity in the palm of your hand.", author: "William Blake" },
+        { text: "I have found that if you love life, life will love you back.", author: "Arthur Rubinstein" },
+        { text: "God, grant me the serenity to accept the things I cannot change, courage to change the things I can, and wisdom to know the difference.", author: "Reinhold Niebuhr" },
+        { text: "Not all of us can do great things, but we can do small things with great love.", author: "Mother Teresa" },
+        { text: "If you judge people, you have no time to love them.", author: "Mother Teresa" },
+        { text: "Peace begins with a smile.", author: "Mother Teresa" },
+        { text: "Out beyond ideas of wrongdoing and rightdoing, there is a field. I'll meet you there.", author: "Rumi" },
+        { text: "Yesterday I was clever, so I wanted to change the world. Today I am wise, so I am changing myself.", author: "Rumi" },
+        { text: "Let the beauty of what you love be what you do.", author: "Rumi" },
+        { text: "Two roads diverged in a wood, and I — I took the one less traveled by, and that has made all the difference.", author: "Robert Frost" },
+        { text: "I am not afraid of storms, for I am learning how to sail my ship.", author: "Louisa May Alcott" },
+        { text: "It matters not how strait the gate, how charged with punishments the scroll — I am the master of my fate, I am the captain of my soul.", author: "William Ernest Henley" },
+        { text: "We shall not cease from exploration, and the end of all our exploring will be to arrive where we started and know the place for the first time.", author: "T.S. Eliot" }
+    ];
+
+    const QUOTES_ZH = [
+        { text: "吾日三省吾身：为人谋而不忠乎？与朋友交而不信乎？传不习乎？", translation: "I daily examine myself on three points: whether I have been faithful in transacting business for others; whether I have been sincere with friends; whether I have mastered what my teachers taught.", author: "孔子《论语》", authorEn: "Confucius, Analects" },
+        { text: "学而时习之，不亦说乎？有朋自远方来，不亦乐乎？", translation: "Is it not a joy to study and practise what you have learned? Is it not a delight to have friends coming from distant places?", author: "孔子《论语》", authorEn: "Confucius, Analects" },
+        { text: "温故而知新，可以为师矣。", translation: "He who reviews the old and learns the new may be called a teacher.", author: "孔子《论语》", authorEn: "Confucius, Analects" },
+        { text: "三人行，必有我师焉。", translation: "When walking with three people, there is always one who can be my teacher.", author: "孔子《论语》", authorEn: "Confucius, Analects" },
+        { text: "知之者不如好之者，好之者不如乐之者。", translation: "Knowing something is not as good as loving it; loving it is not as good as delighting in it.", author: "孔子《论语》", authorEn: "Confucius, Analects" },
+        { text: "己所不欲，勿施于人。", translation: "Do not do to others what you would not wish done to yourself.", author: "孔子《论语》", authorEn: "Confucius, Analects" },
+        { text: "见贤思齐焉，见不贤而内自省也。", translation: "When you see a worthy person, endeavour to emulate them. When you see an unworthy person, look within yourself.", author: "孔子《论语》", authorEn: "Confucius, Analects" },
+        { text: "岁寒，然后知松柏之后凋也。", translation: "When the cold of winter comes, we know the pine and cypress are the last to wither.", author: "孔子《论语》", authorEn: "Confucius, Analects" },
+        { text: "不患人之不己知，患不知人也。", translation: "Do not worry that others do not know you; worry that you do not know others.", author: "孔子《论语》", authorEn: "Confucius, Analects" },
+        { text: "仁者不忧，知者不惑，勇者不惧。", translation: "The benevolent have no worries; the wise have no doubts; the courageous have no fears.", author: "孔子《论语》", authorEn: "Confucius, Analects" },
+        { text: "志于道，据于德，依于仁，游于艺。", translation: "Set your will on the Way; hold firm to virtue; lean upon benevolence; seek your enjoyment in the arts.", author: "孔子《论语》", authorEn: "Confucius, Analects" },
+        { text: "学而不思则罔，思而不学则殆。", translation: "Learning without thought is labour lost; thought without learning is perilous.", author: "孔子《论语》", authorEn: "Confucius, Analects" },
+        { text: "知足者富。", translation: "Those who know they have enough are truly wealthy.", author: "老子《道德经》", authorEn: "Laozi, Tao Te Ching" },
+        { text: "上善若水。水善利万物而不争。", translation: "The highest good is like water. Water benefits all things and does not compete.", author: "老子《道德经》", authorEn: "Laozi, Tao Te Ching" },
+        { text: "知人者智，自知者明；胜人者有力，自胜者强。", translation: "Knowing others is wisdom; knowing yourself is enlightenment. Mastering others requires force; mastering yourself requires strength.", author: "老子《道德经》", authorEn: "Laozi, Tao Te Ching" },
+        { text: "信言不美，美言不信。", translation: "Truthful words are not beautiful; beautiful words are not truthful.", author: "老子《道德经》", authorEn: "Laozi, Tao Te Ching" },
+        { text: "知足常乐。", translation: "Those who know contentment are always joyful.", author: "老子《道德经》", authorEn: "Laozi, Tao Te Ching" },
+        { text: "天下莫柔弱于水，而攻坚强者莫之能胜。", translation: "Nothing in the world is softer than water, yet nothing is better at overcoming the hard and strong.", author: "老子《道德经》", authorEn: "Laozi, Tao Te Ching" },
+        { text: "吾生也有涯，而知也无涯。", translation: "Life has its limits, but knowledge has none.", author: "庄子《养生主》", authorEn: "Zhuangzi, Nourishing Life" },
+        { text: "天地有大美而不言。", translation: "Heaven and earth possess great beauty, but they do not speak of it.", author: "庄子《知北游》", authorEn: "Zhuangzi, Knowledge Rambles North" },
+        { text: "相濡以沫，不如相忘于江湖。", translation: "To sustain each other with a little moisture is not as good as to forget one another in the great rivers and lakes.", author: "庄子《大宗师》", authorEn: "Zhuangzi, The Great Master" },
+        { text: "人生天地之间，若白驹之过隙，忽然而已。", translation: "Human life between heaven and earth is like a white horse flashing past a gap in the wall — in an instant it is gone.", author: "庄子《知北游》", authorEn: "Zhuangzi" },
+        { text: "老吾老，以及人之老；幼吾幼，以及人之幼。", translation: "Honour the aged in your own family, then extend that respect to the aged in other families; nurture the young in your own family, then extend that nurture to the young of others.", author: "孟子《梁惠王上》", authorEn: "Mencius, King Hui of Liang I" },
+        { text: "天将降大任于斯人也，必先苦其心志，劳其筋骨。", translation: "When Heaven is about to bestow a great responsibility upon someone, it first embitters their will, toils their muscles and bones.", author: "孟子《告子下》", authorEn: "Mencius, Gaozi II" },
+        { text: "生于忧患，死于安乐。", translation: "We survive adversity; we perish in ease and pleasure.", author: "孟子《告子下》", authorEn: "Mencius, Gaozi II" },
+        { text: "富贵不能淫，贫贱不能移，威武不能屈。", translation: "Wealth and honour cannot corrupt; poverty and low status cannot sway; power and might cannot subdue.", author: "孟子《滕文公下》", authorEn: "Mencius, Duke Wen of Teng II" },
+        { text: "床前明月光，疑是地上霜。举头望明月，低头思故乡。", translation: "Before my bed, bright moonlight gleams — I thought it frost upon the ground. I raise my head to gaze at the moon; I bow my head and think of home.", author: "李白《静夜思》", authorEn: "Li Bai, Quiet Night Thought" },
+        { text: "但愿人长久，千里共婵娟。", translation: "May we both be blessed with long life, and share the beauty of this moonlit night, though far apart.", author: "苏轼《水调歌头》", authorEn: "Su Shi, Prelude to Water Melody" },
+        { text: "海内存知己，天涯若比邻。", translation: "With a true friend in the world, even the ends of the earth feel close as a neighbour.", author: "王勃《送杜少府之任蜀州》", authorEn: "Wang Bo, Farewell to Du Shaofu" },
+        { text: "会当凌绝顶，一览众山小。", translation: "One day I shall reach the topmost peak and look down on all the other mountains, small beneath my feet.", author: "杜甫《望岳》", authorEn: "Du Fu, Gazing at Mount Tai" },
+        { text: "莫道桑榆晚，为霞尚满天。", translation: "Do not say the sunset hours are late — the evening glow still fills the whole sky.", author: "刘禹锡《酬乐天咏老见示》", authorEn: "Liu Yuxi, In Reply to Bai Juyi" },
+        { text: "沉舟侧畔千帆过，病树前头万木春。", translation: "Beside a sunken boat a thousand sails race past; ahead of a withered tree ten thousand trees burst into spring.", author: "刘禹锡", authorEn: "Liu Yuxi" },
+        { text: "千淘万漉虽辛苦，吹尽狂沙始到金。", translation: "Sifting and washing through countless trials may be hard, but when all the wild sand is blown away, gold appears.", author: "刘禹锡《浪淘沙》", authorEn: "Liu Yuxi, Sand of the Waves" },
+        { text: "野火烧不尽，春风吹又生。", translation: "The wildfire cannot burn it all away; the spring wind blows and it grows again.", author: "白居易《赋得古原草送别》", authorEn: "Bai Juyi, Grasses on the Ancient Plain" },
+        { text: "欲穷千里目，更上一层楼。", translation: "To see a thousand li further, climb yet one more storey.", author: "王之涣《登鹳雀楼》", authorEn: "Wang Zhihuan, Ascending Stork Tower" },
+        { text: "天生我材必有用，千金散尽还复来。", translation: "Heaven gave me gifts that must find their use; spend a thousand gold pieces and they will come back again.", author: "李白《将进酒》", authorEn: "Li Bai, Bring in the Wine" },
+        { text: "长风破浪会有时，直挂云帆济沧海。", translation: "There will come a day when I shall cleave the waves with a strong wind, and hoist my cloud-sail over the vast blue sea.", author: "李白《行路难》", authorEn: "Li Bai, The Road is Hard" },
+        { text: "不识庐山真面目，只缘身在此山中。", translation: "I cannot see the true face of Mount Lu, because I am within the mountain itself.", author: "苏轼《题西林壁》", authorEn: "Su Shi, Inscribed on the West Forest Wall" },
+        { text: "活到老，学到老。", translation: "Live to old age, learn to old age.", author: "中国谚语", authorEn: "Chinese Proverb" },
+        { text: "千里之行，始于足下。", translation: "A journey of a thousand miles begins with a single step.", author: "老子《道德经》", authorEn: "Laozi, Tao Te Ching" },
+        { text: "家和万事兴。", translation: "When the family lives in harmony, all things prosper.", author: "中国谚语", authorEn: "Chinese Proverb" },
+        { text: "百善孝为先。", translation: "Of all virtues, filial piety is the first.", author: "中国谚语", authorEn: "Chinese Proverb" },
+        { text: "良言一句三冬暖，恶语伤人六月寒。", translation: "A kind word warms three months of winter; a harsh word chills even a summer's day.", author: "中国谚语", authorEn: "Chinese Proverb" },
+        { text: "笑一笑，十年少；愁一愁，白了头。", translation: "One smile takes ten years off your age; one worry turns your hair white.", author: "中国谚语", authorEn: "Chinese Proverb" },
+        { text: "忍一时风平浪静，退一步海阔天空。", translation: "Endure a moment and the wind and waves grow calm; step back one pace and the sea is vast and the sky wide.", author: "中国谚语", authorEn: "Chinese Proverb" },
+        { text: "知足者常乐，能忍者自安。", translation: "Those who know contentment are always happy; those who can endure find peace on their own.", author: "中国谚语", authorEn: "Chinese Proverb" },
+        { text: "树高千丈，叶落归根。", translation: "A tree may grow a thousand feet tall, but its leaves still fall back to the root.", author: "中国谚语", authorEn: "Chinese Proverb" },
+        { text: "花有重开日，人无再少年。", translation: "Flowers may bloom again in their season, but a person's youth will not return.", author: "中国谚语", authorEn: "Chinese Proverb" },
+        { text: "人老心不老，志在千里外。", translation: "Though the body grows old, the heart need not; one's aspirations can still reach a thousand miles away.", author: "中国谚语", authorEn: "Chinese Proverb" },
+        { text: "平安是福，知足是乐，清心是禄，寡欲是寿。", translation: "Peace is blessing; contentment is joy; a clear mind is good fortune; few desires are the secret of long life.", author: "中国谚语", authorEn: "Chinese Proverb" },
+        { text: "心宽体胖，笑口常开。", translation: "A generous heart makes a healthy body; a smiling mouth is always open.", author: "中国谚语", authorEn: "Chinese Proverb" },
+        { text: "老当益壮，宁移白首之心？穷且益坚，不坠青云之志。", translation: "In old age one should be even more vigorous — must a white-haired heart give way? In poverty one should be even more resolute — never let lofty aspirations fall.", author: "王勃《滕王阁序》", authorEn: "Wang Bo, Preface to the Pavilion of Prince Teng" },
+        { text: "宝剑锋从磨砺出，梅花香自苦寒来。", translation: "The sharpness of a sword comes from grinding; the fragrance of plum blossom comes from bitter cold.", author: "古代格言", authorEn: "Ancient Chinese Maxim" },
+        { text: "非淡泊无以明志，非宁静无以致远。", translation: "Without simplicity and detachment, one cannot clarify one's ambitions; without tranquility, one cannot reach far.", author: "诸葛亮《诫子书》", authorEn: "Zhuge Liang, Letter of Instruction to His Son" },
+        { text: "静以修身，俭以养德。", translation: "Tranquility is for cultivating the self; frugality is for nurturing virtue.", author: "诸葛亮《诫子书》", authorEn: "Zhuge Liang, Letter of Instruction to His Son" },
+        { text: "先天下之忧而忧，后天下之乐而乐。", translation: "Be the first to worry about the troubles of the world; be the last to enjoy its pleasures.", author: "范仲淹《岳阳楼记》", authorEn: "Fan Zhongyan, Yueyang Tower Essay" },
+        { text: "路漫漫其修远兮，吾将上下而求索。", translation: "Long and winding is the road ahead; I shall search above and below, seeking the Way.", author: "屈原《离骚》", authorEn: "Qu Yuan, Li Sao" },
+        { text: "问渠哪得清如许？为有源头活水来。", translation: "Why is the pool so clear? Because a living stream of water flows in from the source.", author: "朱熹《观书有感》", authorEn: "Zhu Xi, Thoughts While Reading" },
+        { text: "山重水复疑无路，柳暗花明又一村。", translation: "When mountains and rivers fold upon each other and one fears there is no road, suddenly through the willows and bright blossoms another village appears.", author: "陆游《游山西村》", authorEn: "Lu You, Visiting a Mountain Village" },
+        { text: "老骥伏枥，志在千里；烈士暮年，壮心不已。", translation: "The old steed rests in the stable, yet its will reaches a thousand miles; the hero in his twilight years still holds an unbroken spirit.", author: "曹操《步出夏门行》", authorEn: "Cao Cao, Stepping Out at the Summer Gate" }
+    ];
+
+    const QUOTES_MS = [
+        { text: "Seperti aur dengan tebing.", translation: "Like bamboo and the riverbank — each gives the other support; the bamboo holds the bank, the bank shelters the bamboo.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Berat sama dipikul, ringan sama dijinjing.", translation: "Heavy loads are carried together; light loads are lifted together. Burdens and blessings alike are shared.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Hujan emas di negeri orang, hujan batu di negeri sendiri; lebih baik negeri sendiri.", translation: "Though gold may rain in foreign lands and stones fall at home, one's own homeland is still the better place.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Melentur buluh biarlah dari rebungnya.", translation: "If you wish to bend bamboo, begin while it is still a young shoot. Shape character early in life.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Ikut resmi padi: makin berisi makin tunduk.", translation: "Follow the way of the rice stalk — the heavier it grows with grain, the lower it bows. The wiser a person, the more humble.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Kalau tidak dipecahkan ruyung, manakan dapat sagunya.", translation: "If you do not crack open the palm trunk, you will never get the sago. Nothing worth having comes without effort.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Terlajak perahu boleh diundur; terlajak kata buruk padahnya.", translation: "A boat that has gone too far can be steered back; a word spoken too harshly cannot be recalled. Choose your words with care.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Sedikit-sedikit, lama-lama menjadi bukit.", translation: "Little by little, in time it becomes a mountain. Patience and small efforts build great things.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Ada ubi ada batas, ada budi ada balas.", translation: "Where there is yam, there is the mound; where there is kindness, there is gratitude in return.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Di mana bumi dipijak, di situ langit dijunjung.", translation: "Wherever the earth you walk upon, that is the sky you hold above your head. Honour the customs of the place where you live.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Harimau mati meninggalkan belang, manusia mati meninggalkan nama.", translation: "The tiger dies and leaves its stripes; a person dies and leaves their name. What matters most is the legacy we leave behind.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Hendak seribu daya, tak hendak seribu dalih.", translation: "Where there is a will, there are a thousand ways; where there is none, a thousand excuses.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Tak kenal maka tak cinta.", translation: "Without knowing, there can be no love. Understanding is the beginning of all affection.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Malu bertanya sesat di jalan.", translation: "Too shy to ask and you will lose your way. There is no shame in seeking knowledge.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Air yang tenang jangan disangka tiada buaya.", translation: "Do not assume that calm water holds no crocodile. Stillness does not always mean the absence of depth or challenge.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Rezeki jangan ditolak, musuh jangan dicari.", translation: "Do not refuse your blessings; do not go looking for enemies. Receive what life offers with gratitude, and live in peace.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Berakit-rakit ke hulu, berenang-renang ke tepian; bersakit-sakit dahulu, bersenang-senang kemudian.", translation: "Paddle hard upstream and swim to shore — endure hardship first, and ease and joy will follow.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Kasih ibu sepanjang jalan, kasih anak sepanjang galah.", translation: "A mother's love stretches the length of the road; a child's love reaches only the length of a pole. A mother's love is boundless.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Air dicencang tidak putus.", translation: "Water cut by a blade does not separate. Family bonds, though tested, cannot truly be severed.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Sesal dahulu pendapatan, sesal kemudian tiada berguna.", translation: "Regret before acting is wisdom; regret afterwards is useless. Always think before you act.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Jangan kerana nila setitik, rosak susu sebelanga.", translation: "Do not let one drop of indigo spoil the whole pot of milk. One small mistake should not ruin everything good.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Sepandai-pandai tupai melompat, akhirnya jatuh ke tanah juga.", translation: "No matter how cleverly the squirrel leaps, eventually it falls to the ground. Stay humble, for no one is beyond a fall.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Hutang emas boleh dibayar, hutang budi dibawa mati.", translation: "A debt of gold can be repaid; a debt of kindness is carried to the grave. Honour those who have helped you.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Rambut sama hitam, hati lain-lain.", translation: "All hair may be black, yet each heart is different. We may look alike but each person is unique.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Ibarat penyuluh, membakar diri sendiri untuk menerangi orang lain.", translation: "Like a torch — it burns itself to bring light to others. The greatest serve by giving of themselves.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Bagai kacang lupakan kulit.", translation: "Like a bean that forgets its shell — do not forget your roots, your origins, and those who raised you.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Ke mana tumpahnya kuah kalau tidak ke nasi.", translation: "Where else would the gravy flow but onto the rice? Children naturally take after their parents.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Duduk sama rendah, berdiri sama tinggi.", translation: "When seated we are at the same level; when standing we are at the same height. Treat all people as equals.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Sudah jatuh ditimpa tangga.", translation: "Already fallen, then struck by the ladder. When hardship comes, sometimes it brings more hardship — but this too shall pass.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Carik-carik bulu ayam, lama-lama bercantum juga.", translation: "Though the feathers of a chicken are scattered, in time they come together again. Family quarrels always heal with time.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Tuntutlah ilmu dari buaian sampai ke liang lahad.", translation: "Seek knowledge from the cradle to the grave. Learning has no age and no end.", author: "Hadith (Tradisi Islam)", authorEn: "Hadith (Islamic Tradition)" },
+        { text: "Bak sirih pulang ke gagang.", translation: "Like betel returning to its stalk — returning to where one truly belongs. Home and family are always where the heart is.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Orang berbudi kita berbahasa, orang memberi kita merasa.", translation: "To the one who shows virtue, we respond with courtesy; to the one who gives, we receive with grace.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Rajin pangkal pandai, pandai pangkal maju.", translation: "Diligence is the root of wisdom; wisdom is the root of progress.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Sekali merengkuh dayung, dua tiga pulau terlampaui.", translation: "With a single stroke of the oar, two or three islands are passed. One wise act may accomplish many good things at once.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Barang siapa yang bersungguh-sungguh akan berjaya.", translation: "Whoever is truly earnest in their effort will succeed. Sincerity and persistence are the keys to achievement.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Yang dikejar tak dapat, yang dikendong berciciran.", translation: "What you chase you cannot catch; what you carry, you let fall. Do not sacrifice what you have in pursuit of what is beyond your reach.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Buah yang masak tidak jatuh jauh dari pohonnya.", translation: "Ripe fruit does not fall far from its tree. Character and values are shaped by the family we come from.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Sedangkan lidah lagi tergigit, apalagi hati sesama manusia.", translation: "Even the tongue sometimes bites itself; how much more will hearts among people sometimes hurt each other. Forgiveness is always needed.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Usaha tangga kejayaan.", translation: "Effort is the stairway to success. Each step of honest work brings you one level higher.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Biar miskin asalkan bermaruah.", translation: "Better to be poor with dignity than rich without honour. Character is the true measure of a person.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Jauh berjalan, luas pandangan; banyak membaca, luas pengetahuan.", translation: "Travel far and your vision broadens; read widely and your knowledge expands. Experience and learning both open the mind.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Seperti katak di bawah tempurung.", translation: "Like a frog beneath a coconut shell — seeing only a small world. Step out and see how wide the world truly is.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Nasi sudah menjadi bubur.", translation: "The rice has already become porridge — what is done cannot be undone. Accept what is past and move forward.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Sambil menyelam minum air.", translation: "While diving, drink the water — accomplish two things at once. Make the most of every opportunity.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Tiada mawar yang tak berduri.", translation: "There is no rose without thorns. All good things in life come with their own challenges.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Peliharalah tiga perkara: lidah, hati, dan mata.", translation: "Guard three things always — your tongue, your heart, and your eyes. What you say, feel, and see shapes who you become.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Sekali air bah, sekali pantai berubah.", translation: "Once the flood comes, the shore is changed. Every great trial leaves us transformed — embrace who you have become.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Bertempat menepuk air, bertempat menepuk tanah.", translation: "Know where to tap the water and where to tap the earth — wisdom lies in knowing the right approach for each situation.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Kerana mulut badan binasa.", translation: "Because of the mouth, the body is destroyed. Careless words can ruin all that good deeds have built.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" },
+        { text: "Orang tua-tua ada juga masanya.", translation: "Elders too have had their time — respect comes to those who have lived long and carried much.", author: "Peribahasa Melayu", authorEn: "Malay Proverb" }
+    ];
+
+    const QUOTES_TA = [
+        { text: "அகர முதல எழுத்தெல்லாம் ஆதி\nபகவன் முதற்றே உலகு.", translation: "As the letter A is the beginning of all letters, so the eternal God is first in all the world.", author: "திருவள்ளுவர் — திருக்குறள் 1", authorEn: "Thiruvalluvar — Thirukkural 1" },
+        { text: "கற்றதனால் ஆய பயனென்கொல் வாலறிவன்\nநற்றாள் தொழாஅர் எனின்.", translation: "What has one gained by all one has learned if one does not worship the feet of the all-knowing God?", author: "திருவள்ளுவர் — திருக்குறள் 2", authorEn: "Thiruvalluvar — Thirukkural 2" },
+        { text: "மக்கட்பேறு என்னும் பேறு அல்ல பிறிதொரு\nநல்ல பேறு இல்.", translation: "Of all the gifts that life can give, none surpasses the blessing of children.", author: "திருவள்ளுவர் — திருக்குறள் 61", authorEn: "Thiruvalluvar — Thirukkural 61" },
+        { text: "மக்கள்மெய் தீண்டல் உடற்கின்பம்; மற்றவர்\nசொற்கேட்டல் இன்பம் செவிக்கு.", translation: "The touch of children's bodies brings joy to the flesh; the sound of their words brings joy to the ear.", author: "திருவள்ளுவர் — திருக்குறள் 65", authorEn: "Thiruvalluvar — Thirukkural 65" },
+        { text: "அன்பின் வழியது உயிர்நிலை; அஃதிலார்க்கு\nஎன்புதோல் போர்த்த உடம்பு.", translation: "Life itself is sustained by love; without it the body is merely bone wrapped in skin.", author: "திருவள்ளுவர் — திருக்குறள் 80", authorEn: "Thiruvalluvar — Thirukkural 80" },
+        { text: "செய்யாமல் செய்த உதவிக்கு வையகமும்\nவானகமும் ஆற்றல் அரிது.", translation: "Even the earth and sky cannot repay a kindness done without any expectation of return.", author: "திருவள்ளுவர் — திருக்குறள் 101", authorEn: "Thiruvalluvar — Thirukkural 101" },
+        { text: "நன்றி மறப்பது நன்றன்று; நன்றல்லது\nஅன்றே மறப்பது நன்று.", translation: "It is not good to forget a kindness done to you; but it is good to forget at once any wrong done to you.", author: "திருவள்ளுவர் — திருக்குறள் 108", authorEn: "Thiruvalluvar — Thirukkural 108" },
+        { text: "அகழ்வாரைத் தாங்கும் நிலம்போலத் தம்மை\nஇகழ்வார்ப்பொறுத்தல் தலை.", translation: "The greatest virtue is to bear patiently with those who despise us, as the earth bears those who dig into her.", author: "திருவள்ளுவர் — திருக்குறள் 151", authorEn: "Thiruvalluvar — Thirukkural 151" },
+        { text: "பொறுத்தல் இறப்பினை என்றும் ஒருவனை\nமாட்டும் கலம்போல்வது.", translation: "Patience is a vessel that saves a person forever from being swept away by the flood of troubles.", author: "திருவள்ளுவர் — திருக்குறள் 153", authorEn: "Thiruvalluvar — Thirukkural 153" },
+        { text: "சிறுமையுள் நீங்கிய இன்சொல் மகிழ்ச்சி\nஅறுவுறா வேலி தரும்.", translation: "Kind words spoken with gentleness are a never-failing fence of joy that guards the soul.", author: "திருவள்ளுவர் — திருக்குறள் 128", authorEn: "Thiruvalluvar — Thirukkural 128" },
+        { text: "தீயினால் சுட்டப் புண் உள்ளாறும்; ஆறாதே\nநாவினால் சுட்ட வடு.", translation: "A wound made by fire will heal in time; but the scar left by a harsh tongue never heals.", author: "திருவள்ளுவர் — திருக்குறள் 129", authorEn: "Thiruvalluvar — Thirukkural 129" },
+        { text: "வாய்மை எனப்படுவது யாதெனின் யாதொன்றும்\nதீமை இலாத சொலல்.", translation: "Truth is speech that does not cause harm to any creature in any way.", author: "திருவள்ளுவர் — திருக்குறள் 291", authorEn: "Thiruvalluvar — Thirukkural 291" },
+        { text: "செல்வத்துள் செல்வம் செவிச்செல்வம்; அச்செல்வம்\nசெல்வத்துள் எல்லாம் தலை.", translation: "Of all wealth, the wealth of hearing knowledge is supreme — it is the foremost among all riches.", author: "திருவள்ளுவர் — திருக்குறள் 411", authorEn: "Thiruvalluvar — Thirukkural 411" },
+        { text: "கேட்டார்ப் பிணிக்கும் தகையவாய்க் கேளாரும்\nவேட்ப விளிக்கும் சொல்.", translation: "Truly excellent speech binds those who hear it, and draws even those who do not listen to wish to hear.", author: "திருவள்ளுவர் — திருக்குறள் 648", authorEn: "Thiruvalluvar — Thirukkural 648" },
+        { text: "ஊழையும் உப்பக்கம் காண்பர் உலைவின்றி\nஆழமுயன்று தறுகண்ணர்.", translation: "The courageous who strive with unfailing effort will find even Fate submitting to their will.", author: "திருவள்ளுவர் — திருக்குறள் 620", authorEn: "Thiruvalluvar — Thirukkural 620" },
+        { text: "யாதும் ஊரே யாவரும் கேளிர்;\nதீதும் நன்றும் பிறர்தர வாரா.", translation: "Every place is my home; every person is my kin. Neither good nor ill comes from another — each lies within ourselves.", author: "கணியன் பூங்குன்றனார், புறநானூறு 192", authorEn: "Kaniyan Pungundranar, Purananuru 192" },
+        { text: "ஒல்லும் வகையான் அறவினை ஓவாதே\nசெல்லும்வாய் எல்லாம் செயல்.", translation: "Perform acts of virtue without ceasing, in every possible way and wherever you go.", author: "திருவள்ளுவர் — திருக்குறள் 43", authorEn: "Thiruvalluvar — Thirukkural 43" },
+        { text: "ஊழி பெயரினும் தாம் பெயரார் சான்றாண்மைக்கு\nஆழி எனப்படுவார்.", translation: "Even if the age itself shifts, those who are the sea of integrity do not waver from their uprightness.", author: "திருவள்ளுவர் — திருக்குறள் 990", authorEn: "Thiruvalluvar — Thirukkural 990" },
+        { text: "அன்பும் அறனும் உடைத்தாயின் இல்வாழ்க்கை\nபண்பும் பயனும் அது.", translation: "A householder's life that is full of love and virtue has both beauty of character and true purpose.", author: "திருவள்ளுவர் — திருக்குறள் 45", authorEn: "Thiruvalluvar — Thirukkural 45" },
+        { text: "மனத்துக்கண் மாசிலன் ஆதல் அனைத்துஅறன்\nஆகுல நீர பிற.", translation: "To be without fault in one's heart is the whole of virtue; all other virtues are merely noise.", author: "திருவள்ளுவர் — திருக்குறள் 458", authorEn: "Thiruvalluvar — Thirukkural 458" },
+        { text: "இன்மையின் இன்னாத தொன்றில்லை; இன்மையே\nமுன்மையின் எல்லா துயர்.", translation: "There is nothing more painful than poverty; poverty itself is the source of all known sufferings.", author: "திருவள்ளுவர் — திருக்குறள் 1041", authorEn: "Thiruvalluvar — Thirukkural 1041" },
+        { text: "பண்புடையார் பட்டுண்டு உலகம்; அதுவிலார்\nநண்பு என்னும் நரகத்து உளர்.", translation: "The world is sustained by those of good character; those without it dwell in the hell that calls itself friendship.", author: "திருவள்ளுவர் — திருக்குறள் 996", authorEn: "Thiruvalluvar — Thirukkural 996" },
+        { text: "நட்பிற்கு வீற்றிருக்கை யாதெனின் கொட்பின்றி\nஒல்லும்வகை ஊன்றும் நிலை.", translation: "The glory of friendship is to stand firm for one another without wavering, in every possible way.", author: "திருவள்ளுவர் — திருக்குறள் 799", authorEn: "Thiruvalluvar — Thirukkural 799" },
+        { text: "கொன்றன்ன இன்னா செயினும் அவர்செய்த\nஒன்றுநன்று உள்ளக் கெடும்.", translation: "Even if one has done something as grievous as taking life, remembering a single good deed of theirs can dissolve the ill.", author: "திருவள்ளுவர் — திருக்குறள் 103", authorEn: "Thiruvalluvar — Thirukkural 103" },
+        { text: "வருமுன்னர் காவாதான் வாழ்க்கை எரிமுன்னர்\nவைத்த கொளீர்படம் போலும்.", translation: "The life of one who does not take precaution before trouble arrives is like a haystack placed in front of fire.", author: "திருவள்ளுவர் — திருக்குறள் 534", authorEn: "Thiruvalluvar — Thirukkural 534" },
+        { text: "கற்றிலன் ஆயினும் கேட்க; அஃதொருவன்\nதன்னறிவின் குன்றாத் துணை.", translation: "Even if one has not learned, one should listen — for listening is an aid to wisdom that never diminishes.", author: "திருவள்ளுவர் — திருக்குறள் 414", authorEn: "Thiruvalluvar — Thirukkural 414" },
+        { text: "எண்ணிய எண்ணியாங்கு எய்துப எண்ணியார்\nதிண்ணியர் ஆகப் பெறின்.", translation: "Those who have firm resolve will achieve exactly what they set their minds upon.", author: "திருவள்ளுவர் — திருக்குறள் 666", authorEn: "Thiruvalluvar — Thirukkural 666" },
+        { text: "அன்பகத் தில்லா உயிர்வாழ்க்கை வன்பாற்கண்\nவற்றல் மரந்தளிர்த் தற்று.", translation: "A life lived without love within it is like a dry tree sprouting in a stony desert.", author: "திருவள்ளுவர் — திருக்குறள் 78", authorEn: "Thiruvalluvar — Thirukkural 78" },
+        { text: "ஒழுக்கம் விழுப்பந் தரலான் ஒழுக்கம்\nஉயிரினும் ஓம்பப் படும்.", translation: "Because good conduct brings nobility of character, it must be guarded more carefully than life itself.", author: "திருவள்ளுவர் — திருக்குறள் 131", authorEn: "Thiruvalluvar — Thirukkural 131" },
+        { text: "அன்பிலார் எல்லாம் தமக்குரியர்; அன்புடையார்\nஎன்பும் உரியர் பிறர்க்கு.", translation: "Those without love claim everything for themselves; those with love give even their bones to others.", author: "திருவள்ளுவர் — திருக்குறள் 72", authorEn: "Thiruvalluvar — Thirukkural 72" },
+        { text: "இன்னா செய்தாரை ஒறுத்தல் அவர்நாண\nநன்னயம் செய்து விடல்.", translation: "The best way to punish those who have wronged you is to respond with such goodness that they are put to shame.", author: "திருவள்ளுவர் — திருக்குறள் 314", authorEn: "Thiruvalluvar — Thirukkural 314" },
+        { text: "குடிசெய்வல் என்னும் ஒருவற்குத் தெய்வம்\nமடிதற்கு மாய்ந்து விடும்.", translation: "For one who is determined to restore the honour of their family, even Fate itself gives way.", author: "திருவள்ளுவர் — திருக்குறள் 1021", authorEn: "Thiruvalluvar — Thirukkural 1021" },
+        { text: "செயற்கரிய யாவை யெனினும் உயற்கரிதா\nமுட்டும் செயல்வேண்டுமாறு.", translation: "Whatever is hard to do, do it still — for the effort of doing what seems impossible is the very test of greatness.", author: "திருவள்ளுவர் — திருக்குறள் 611", authorEn: "Thiruvalluvar — Thirukkural 611" },
+        { text: "அஃகாமை செல்வத்திற்கு யாதெனின் வெஃகாமை\nவேண்டும் பிறன்கைப் பொருள்.", translation: "The one thing that preserves wealth is this: never covet what belongs to another.", author: "திருவள்ளுவர் — திருக்குறள் 178", authorEn: "Thiruvalluvar — Thirukkural 178" },
+        { text: "பொருளல்ல வற்றைப் பொருளென்று உணரும்\nமருளானாம் மாணாப் பிறப்பு.", translation: "A birth without distinction comes from the delusion of treating what is worthless as if it were precious.", author: "திருவள்ளுவர் — திருக்குறள் 351", authorEn: "Thiruvalluvar — Thirukkural 351" },
+        { text: "இன்சொல் இசைவது இனிதே; தன்னைப்\nதான்செய்த தீமை அழிக்கும்.", translation: "Sweet words bring harmony; they can even wash away the harm one has done through one's own past faults.", author: "திருவள்ளுவர் — திருக்குறள் 92", authorEn: "Thiruvalluvar — Thirukkural 92" },
+        { text: "மெய்ப்பொருள் காண்பது அறிவு.", translation: "True wisdom is seeing things as they really are.", author: "திருவள்ளுவர் — திருக்குறள் 355", authorEn: "Thiruvalluvar — Thirukkural 355" },
+        { text: "பயனில சொல்லாமை நன்று.", translation: "It is good to refrain from speaking words that have no value.", author: "திருவள்ளுவர் — திருக்குறள் 191", authorEn: "Thiruvalluvar — Thirukkural 191" },
+        { text: "கடமை யுடையார் கரும்பூண்டு ஒழுகுவர்;\nகோமான் கடமையும் கொல்லார் பிற.", translation: "Those who are dutiful carry out their responsibilities faithfully; they do not violate the duties of others.", author: "திருவள்ளுவர் — திருக்குறள் 1001", authorEn: "Thiruvalluvar — Thirukkural 1001" },
+        { text: "வினைத்திட்பம் என்பது ஒருவன் மனத்திட்பம்\nமற்றது பிறர்கோள் நுழைக்கலாகாது.", translation: "Strength of purpose comes from strength of mind; it is a fortress no one else can breach.", author: "திருவள்ளுவர் — திருக்குறள் 671", authorEn: "Thiruvalluvar — Thirukkural 671" },
+        { text: "கொடுப்பதூஉம் இல்வாழ்க்கை; மற்றது\nதாம்வாழப் போவார் தலை.", translation: "The purpose of a householder's life is to give; those who live only for themselves lead an empty existence.", author: "திருவள்ளுவர் — திருக்குறள் 1027", authorEn: "Thiruvalluvar — Thirukkural 1027" },
+        { text: "தாய்மை சாலப் பெரிதுடைத்தன்றோ தன்\nமடல்மேல் வைத்த மகனால் வருதே.", translation: "How great is the blessing of motherhood — it is magnified by the very child she has nurtured.", author: "திருவள்ளுவர் — திருக்குறள் 70", authorEn: "Thiruvalluvar — Thirukkural 70" },
+        { text: "மகன்தந்தைக்கு ஆற்றும் உதவி இவன்தந்தை\nஎன்நோற்றான் கொல்லோ எனப்படுவது.", translation: "The service a son renders his father is when people ask, 'What great deeds did his father perform to deserve such a son?'", author: "திருவள்ளுவர் — திருக்குறள் 70", authorEn: "Thiruvalluvar — Thirukkural 70" },
+        { text: "ஆழமுயன்று தறுகண்ணர் ஊழையும்\nஒல்லும் திசை வழி காண்பர்.", translation: "Those who strive deeply and courageously will find a path forward through even the most difficult of fates.", author: "திருவள்ளுவர் — திருக்குறள் 619", authorEn: "Thiruvalluvar — Thirukkural 619" },
+        { text: "அன்றாடும் ஆயிரம் வேள்வியின் நன்றே\nஒருவன் ஒருமை தவம்.", translation: "The single-minded devotion of one person is worth more than a thousand daily sacrifices performed without sincerity.", author: "திருவள்ளுவர் — திருக்குறள் 259", authorEn: "Thiruvalluvar — Thirukkural 259" },
+        { text: "நோயிலன் என்பதே நோன்மை; சாவிலன்\nவாழ்வதை விட அமைதி சிறந்தது.", translation: "Freedom from illness is a great virtue; a peaceful mind is the greatest wealth of all.", author: "திருவள்ளுவர் — திருக்குறள் 941", authorEn: "Thiruvalluvar — Thirukkural 941" },
+        { text: "உடம்போ டுயிரிடை நட்பு.", translation: "The bond between body and soul is like the bond of true friendship — inseparable.", author: "திருவள்ளுவர் — திருக்குறள் 792", authorEn: "Thiruvalluvar — Thirukkural 792" }
+    ];
+
+    /* ────────────────────────────────────────────
+       SUPABASE CONFIG
+       ► Replace these two values with your project credentials.
+         Get them from: supabase.com → project → Settings → API
+    ──────────────────────────────────────────── */
+    const SUPABASE_URL      = 'YOUR_SUPABASE_URL';       // e.g. https://xyzxyz.supabase.co
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';  // starts with eyJ...
+
+    // createClient throws if URL is missing/invalid — guard so page still loads
+    let db = null;
+    try { db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch (_) {}
+    const DB_READY = !!db && SUPABASE_URL !== 'YOUR_SUPABASE_URL';
+
+    /* ────────────────────────────────────────────
+       STATE
+    ──────────────────────────────────────────── */
+    const MY_VOTES_KEY = 'dailywisdom_myvotes_v1';
+
+    // likedCount / dislikedCount = aggregate across ALL users (from Supabase)
+    // myVote = what THIS device voted (from localStorage)
+    const ALL_QUOTES = [
+        ...QUOTES_EN.map((q, i) => ({ id: 'en_' + i, lang: 'en', ...q, likedCount: 0, dislikedCount: 0, myVote: null })),
+        ...QUOTES_ZH.map((q, i) => ({ id: 'zh_' + i, lang: 'zh', ...q, likedCount: 0, dislikedCount: 0, myVote: null })),
+        ...QUOTES_MS.map((q, i) => ({ id: 'ms_' + i, lang: 'ms', ...q, likedCount: 0, dislikedCount: 0, myVote: null })),
+        ...QUOTES_TA.map((q, i) => ({ id: 'ta_' + i, lang: 'ta', ...q, likedCount: 0, dislikedCount: 0, myVote: null })),
+    ];
+
+    let PROPOSED_QUOTES = [];
+    let filterLang   = 'all';
+    let filterRating = 'all';
+
+    /* ────────────────────────────────────────────
+       LOCAL STORAGE  (device vote history only)
+    ──────────────────────────────────────────── */
+    function loadMyVotes() {
+        try {
+            const raw = localStorage.getItem(MY_VOTES_KEY);
+            if (!raw) return;
+            const votes = JSON.parse(raw);
+            ALL_QUOTES.forEach(q => { if (votes[q.id]) q.myVote = votes[q.id]; });
+        } catch (_) {}
+    }
+
+    function saveMyVotes() {
+        const votes = {};
+        ALL_QUOTES.forEach(q => { if (q.myVote) votes[q.id] = q.myVote; });
+        try {
+            localStorage.setItem(MY_VOTES_KEY, JSON.stringify(votes));
+        } catch (_) {
+            document.getElementById('storage-warning').classList.add('visible');
+        }
+    }
+
+    /* ────────────────────────────────────────────
+       SUPABASE — FETCH RATINGS
+    ──────────────────────────────────────────── */
+    async function fetchRatings() {
+        if (!DB_READY) return;
+        const { data, error } = await db.from('ratings').select('*');
+        if (error) { console.warn('fetchRatings:', error.message); return; }
+        data?.forEach(row => {
+            const q = ALL_QUOTES.find(x => x.id === row.quote_id);
+            if (q) { q.likedCount = row.liked; q.dislikedCount = row.disliked; }
+        });
+    }
+
+    /* ────────────────────────────────────────────
+       SUPABASE — REALTIME  (live updates for all open tabs/browsers)
+    ──────────────────────────────────────────── */
+    function subscribeRealtime() {
+        if (!DB_READY) return;
+        db.channel('ratings-changes')
+            .on('postgres_changes',
+                { event: '*', schema: 'public', table: 'ratings' },
+                ({ new: row }) => {
+                    const q = ALL_QUOTES.find(x => x.id === row.quote_id);
+                    if (q) { q.likedCount = row.liked; q.dislikedCount = row.disliked; }
+                    updateStats();
+                    updateRow(row.quote_id);
+                }
+            )
+            .subscribe();
+    }
+
+    /* ────────────────────────────────────────────
+       SUPABASE — PROPOSED QUOTES
+    ──────────────────────────────────────────── */
+    async function fetchProposed() {
+        if (!DB_READY) return;
+        const { data, error } = await db
+            .from('proposed_quotes')
+            .select('*')
+            .order('submitted_at', { ascending: false });
+        if (error) { console.warn('fetchProposed:', error.message); return; }
+        PROPOSED_QUOTES = data || [];
+        updateStats();
+        if (filterRating === 'proposed') renderList();
+    }
+
+    /* ────────────────────────────────────────────
+       RATING
+    ──────────────────────────────────────────── */
+    async function rate(id, value) {
+        const q = ALL_QUOTES.find(x => x.id === id);
+        if (!q) return;
+        const prev = q.myVote;
+        const next = (prev === value) ? null : value;   // toggle off if same
+
+        // Deltas to send to Supabase
+        const ld = (next === 'liked'    ? 1 : 0) - (prev === 'liked'    ? 1 : 0);
+        const dd = (next === 'disliked' ? 1 : 0) - (prev === 'disliked' ? 1 : 0);
+
+        // Optimistic UI update
+        q.myVote        = next;
+        q.likedCount    = Math.max(0, q.likedCount    + ld);
+        q.dislikedCount = Math.max(0, q.dislikedCount + dd);
+        saveMyVotes();
+        updateStats();
+        updateRow(id);
+
+        // Persist to Supabase (atomic upsert via RPC)
+        if (DB_READY) {
+            const { error } = await db.rpc('update_rating', {
+                p_quote_id: id, p_liked_delta: ld, p_disliked_delta: dd
+            });
+            if (error) console.warn('rate:', error.message);
+        }
+    }
+
+    function updateRow(id) {
+        const row = document.querySelector('[data-id="' + id + '"]');
+        if (!row) return;
+        const q = ALL_QUOTES.find(x => x.id === id);
+        if (!q) return;
+        row.classList.remove('liked', 'disliked');
+        if (q.myVote) row.classList.add(q.myVote);
+        const btnLike    = row.querySelector('.btn-like');
+        const btnDislike = row.querySelector('.btn-dislike');
+        if (btnLike) {
+            btnLike.className    = 'btn-rate btn-like'    + (q.myVote === 'liked'    ? ' liked-active' : '');
+            btnLike.textContent  = '👍 ' + q.likedCount;
+        }
+        if (btnDislike) {
+            btnDislike.className   = 'btn-rate btn-dislike' + (q.myVote === 'disliked' ? ' disliked-active' : '');
+            btnDislike.textContent = '👎 ' + q.dislikedCount;
+        }
+    }
+
+    /* ────────────────────────────────────────────
+       STATS
+    ──────────────────────────────────────────── */
+    function updateStats() {
+        const totalLiked    = ALL_QUOTES.reduce((s, q) => s + q.likedCount,    0);
+        const totalDisliked = ALL_QUOTES.reduce((s, q) => s + q.dislikedCount, 0);
+        document.getElementById('count-liked').textContent    = totalLiked;
+        document.getElementById('count-disliked').textContent = totalDisliked;
+        document.getElementById('count-proposed').textContent = PROPOSED_QUOTES.length;
+        document.getElementById('header-sub').textContent     = ALL_QUOTES.length + ' quotes across 4 languages';
+    }
+
+    /* ────────────────────────────────────────────
+       RENDER
+    ──────────────────────────────────────────── */
+    const LANG_BADGE = {
+        en: '<span class="lang-badge lang-badge-en">EN</span>',
+        zh: '<span class="lang-badge lang-badge-zh">ZH</span>',
+        ms: '<span class="lang-badge lang-badge-ms">MS</span>',
+        ta: '<span class="lang-badge lang-badge-ta">TA</span>',
+    };
+
+    function sortedFiltered() {
+        const list = ALL_QUOTES.filter(q => {
+            if (filterLang   !== 'all' && q.lang   !== filterLang)   return false;
+            if (filterRating === 'proposed')                          return false;
+            if (filterRating === 'liked'    && q.myVote !== 'liked')    return false;
+            if (filterRating === 'disliked' && q.myVote !== 'disliked') return false;
+            if (filterRating === 'unrated'  && q.myVote !== null)       return false;
+            return true;
+        });
+        // Sort by net score descending; ties preserve original order
+        return list.sort((a, b) =>
+            (b.likedCount - b.dislikedCount) - (a.likedCount - a.dislikedCount)
+        );
+    }
+
+    function renderList() {
+        const container = document.getElementById('quote-list');
+
+        // ── Proposed view ──────────────────────────
+        if (filterRating === 'proposed') {
+            if (PROPOSED_QUOTES.length === 0) {
+                container.innerHTML = '<div class="no-results">No suggested quotes yet. Be the first — click "+ Suggest Quote" above!</div>';
+                return;
+            }
+            const frag = document.createDocumentFragment();
+            PROPOSED_QUOTES.forEach((q, idx) => {
+                const row  = document.createElement('div');
+                row.className = 'quote-row proposed-row';
+
+                const body = document.createElement('div');
+                body.className = 'quote-body';
+
+                const ts = new Date(q.submitted_at).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
+                const meta = document.createElement('div');
+                meta.className = 'quote-meta';
+                meta.innerHTML = '<span class="quote-num">#' + String(idx + 1).padStart(3, '0') + '</span>'
+                               + (LANG_BADGE[q.lang] || '')
+                               + '<span class="lang-badge proposed-badge">PROPOSED</span>'
+                               + '<span class="proposed-date">' + ts + '</span>';
+                body.appendChild(meta);
+
+                const textEl = document.createElement('p');
+                textEl.className = 'quote-text-preview';
+                textEl.textContent = q.text;
+                body.appendChild(textEl);
+
+                if (q.translation) {
+                    const t = document.createElement('p');
+                    t.className = 'quote-translation-preview';
+                    t.textContent = q.translation;
+                    body.appendChild(t);
+                }
+                if (q.author) {
+                    const a = document.createElement('p');
+                    a.className = 'quote-author-preview';
+                    a.textContent = '— ' + q.author;
+                    body.appendChild(a);
+                }
+
+                row.appendChild(body);
+                frag.appendChild(row);
+            });
+            container.innerHTML = '';
+            container.appendChild(frag);
+            return;
+        }
+
+        // ── Main quotes view ───────────────────────
+        const items = sortedFiltered();
+        if (items.length === 0) {
+            container.innerHTML = '<div class="no-results">No quotes match the current filters.</div>';
+            return;
+        }
+
+        const frag = document.createDocumentFragment();
+        items.forEach((q, idx) => {
+            const row = document.createElement('div');
+            row.className = 'quote-row' + (q.myVote ? ' ' + q.myVote : '');
+            row.setAttribute('data-id', q.id);
+
+            const body = document.createElement('div');
+            body.className = 'quote-body';
+
+            const meta = document.createElement('div');
+            meta.className = 'quote-meta';
+            meta.innerHTML = '<span class="quote-num">#' + String(idx + 1).padStart(3, '0') + '</span>' + LANG_BADGE[q.lang];
+            body.appendChild(meta);
+
+            const textEl = document.createElement('p');
+            textEl.className = 'quote-text-preview';
+            textEl.textContent = q.text.replace(/\n/g, ' ');
+            body.appendChild(textEl);
+
+            if (q.translation) {
+                const t = document.createElement('p');
+                t.className = 'quote-translation-preview';
+                t.textContent = q.translation;
+                body.appendChild(t);
+            }
+
+            const authorEl = document.createElement('p');
+            authorEl.className = 'quote-author-preview';
+            authorEl.textContent = '— ' + q.author;
+            body.appendChild(authorEl);
+
+            const btns = document.createElement('div');
+            btns.className = 'rating-btns';
+
+            const btnLike = document.createElement('button');
+            btnLike.className = 'btn-rate btn-like' + (q.myVote === 'liked' ? ' liked-active' : '');
+            btnLike.title = 'Like';
+            btnLike.setAttribute('aria-label', 'Like this quote');
+            btnLike.textContent = '👍 ' + q.likedCount;
+            btnLike.addEventListener('click', () => rate(q.id, 'liked'));
+
+            const btnDislike = document.createElement('button');
+            btnDislike.className = 'btn-rate btn-dislike' + (q.myVote === 'disliked' ? ' disliked-active' : '');
+            btnDislike.title = 'Dislike';
+            btnDislike.setAttribute('aria-label', 'Dislike this quote');
+            btnDislike.textContent = '👎 ' + q.dislikedCount;
+            btnDislike.addEventListener('click', () => rate(q.id, 'disliked'));
+
+            btns.appendChild(btnLike);
+            btns.appendChild(btnDislike);
+            row.appendChild(body);
+            row.appendChild(btns);
+            frag.appendChild(row);
+        });
+
+        container.innerHTML = '';
+        container.appendChild(frag);
+    }
+
+    /* ────────────────────────────────────────────
+       EXPORT  (all quotes with aggregate scores)
+    ──────────────────────────────────────────── */
+    document.getElementById('btn-export').addEventListener('click', () => {
+        const byLang = { en: [], zh: [], ms: [], ta: [] };
+        ['en', 'zh', 'ms', 'ta'].forEach(lang => {
+            const src = lang === 'en' ? QUOTES_EN : lang === 'zh' ? QUOTES_ZH : lang === 'ms' ? QUOTES_MS : QUOTES_TA;
+            src.forEach((q, i) => {
+                const found = ALL_QUOTES.find(x => x.id === lang + '_' + i);
+                if (!found) return;
+                const out = { text: q.text, author: q.author, liked: found.likedCount, disliked: found.dislikedCount };
+                if (q.translation) out.translation = q.translation;
+                if (q.authorEn)    out.authorEn    = q.authorEn;
+                byLang[lang].push(out);
+            });
+            byLang[lang].sort((a, b) => (b.liked - b.disliked) - (a.liked - a.disliked));
+        });
+
+        const payload = {
+            exported: new Date().toISOString(),
+            note: 'All quotes included, sorted by net score (liked − disliked). Filter by your preferred threshold.',
+            counts: Object.fromEntries(Object.entries(byLang).map(([k, v]) => [k, v.length])),
+            quotes: byLang,
+        };
+
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url  = URL.createObjectURL(blob);
+        const a    = document.createElement('a');
+        a.href = url; a.download = 'quotes-scored.json'; a.click();
+        URL.revokeObjectURL(url);
+    });
+
+    /* ────────────────────────────────────────────
+       FILTER TABS
+    ──────────────────────────────────────────── */
+    document.querySelectorAll('.filter-btn[data-lang]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.filter-btn[data-lang]').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            filterLang = btn.dataset.lang;
+            renderList();
+        });
+    });
+
+    document.querySelectorAll('.filter-btn[data-rating]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.filter-btn[data-rating]').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            filterRating = btn.dataset.rating;
+            // Dim language filter in proposed view (proposed rows show their own badge)
+            document.querySelector('.filter-group[data-group="lang"]').style.opacity =
+                filterRating === 'proposed' ? '0.4' : '1';
+            renderList();
+        });
+    });
+
+    /* ────────────────────────────────────────────
+       SUGGEST QUOTE MODAL
+    ──────────────────────────────────────────── */
+    const modal        = document.getElementById('suggest-modal');
+    const btnSuggest   = document.getElementById('btn-suggest');
+    const btnClose     = document.getElementById('modal-close');
+    const suggestForm  = document.getElementById('suggest-form');
+    const langSelect   = document.getElementById('suggest-lang');
+    const transRow     = document.getElementById('suggest-trans-row');
+    const authorEnRow  = document.getElementById('suggest-author-en-row');
+
+    function syncTransFields() {
+        const show = ['zh', 'ms', 'ta'].includes(langSelect.value);
+        transRow.style.display    = show ? '' : 'none';
+        authorEnRow.style.display = show ? '' : 'none';
+    }
+
+    btnSuggest.addEventListener('click', () => {
+        modal.classList.add('open');
+        document.getElementById('suggest-text').focus();
+    });
+    btnClose.addEventListener('click', () => modal.classList.remove('open'));
+    modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') modal.classList.remove('open'); });
+    langSelect.addEventListener('change', syncTransFields);
+    syncTransFields();
+
+    suggestForm.addEventListener('submit', async e => {
+        e.preventDefault();
+        const textVal = document.getElementById('suggest-text').value.trim();
+        if (!textVal) { document.getElementById('suggest-text').focus(); return; }
+
+        const btn = document.getElementById('submit-suggest');
+        btn.disabled = true;
+        btn.textContent = 'Sending…';
+
+        const payload = {
+            lang:        langSelect.value,
+            text:        textVal,
+            translation: document.getElementById('suggest-trans').value.trim()    || null,
+            author:      document.getElementById('suggest-author').value.trim()   || null,
+            author_en:   document.getElementById('suggest-author-en').value.trim()|| null,
+        };
+
+        if (!DB_READY) {
+            btn.textContent = '✗ Supabase not configured';
+            btn.disabled = false;
+            setTimeout(() => { btn.textContent = 'Submit Quote'; }, 3000);
+            return;
+        }
+        const { error } = await db.from('proposed_quotes').insert(payload);
+
+        if (error) {
+            btn.textContent = '✗ Error — try again';
+            btn.disabled = false;
+            setTimeout(() => { btn.textContent = 'Submit Quote'; }, 3000);
+        } else {
+            btn.textContent = '✓ Submitted!';
+            setTimeout(() => {
+                modal.classList.remove('open');
+                suggestForm.reset();
+                syncTransFields();
+                btn.textContent = 'Submit Quote';
+                btn.disabled = false;
+            }, 1200);
+            fetchProposed();
+        }
+    });
+
+    /* ────────────────────────────────────────────
+       LOADING
+    ──────────────────────────────────────────── */
+    function showLoading(on) {
+        document.getElementById('loading-overlay').style.display = on ? 'flex' : 'none';
+    }
+
+    /* ────────────────────────────────────────────
+       INIT
+    ──────────────────────────────────────────── */
+    async function init() {
+        if (!DB_READY) {
+            // Show setup reminder but still render all quotes locally
+            document.getElementById('storage-warning').textContent =
+                '⚙️ Supabase not configured yet — ratings won\'t sync. '
+                + 'Set SUPABASE_URL and SUPABASE_ANON_KEY in this file to enable live collaboration.';
+            document.getElementById('storage-warning').classList.add('visible');
+        }
+        showLoading(true);
+        loadMyVotes();
+        await fetchRatings();
+        subscribeRealtime();
+        updateStats();
+        renderList();
+        showLoading(false);
+        fetchProposed();   // non-blocking — proposed tab loads in background
+    }
+
+    init();
+    </script>
+</body>
+</html>
